@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON ARCADE 20 | Online Multiplayer Mini-Game Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <!-- Optional PeerJS fallback so P2P online rooms work even on static hosting like GitHub Pages -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <!-- Fullscreen Juice FX Layers -->
+  <div id="screen-flash"></div>
+  <canvas id="juice-canvas"></canvas>
+  <div id="float-layer"></div>
+  <div id="toast-container"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar">
+    <div class="brand" id="btn-home" title="Back to Lobby">
+      <div class="brand-logo">🕹️</div>
+      <div>
+        <div class="brand-title">NEON ARCADE <span>20</span></div>
+        <div class="brand-sub">ONLINE MULTIPLAYER PARTY</div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="net-badge" id="net-status-badge">
+        <span class="dot"></span>
+        <span id="net-status-text">Connecting...</span>
+      </div>
+
+      <div class="profile-chip" title="Your Display Name">
+        <span>👤</span>
+        <input id="nickname-input" type="text" maxlength="14" placeholder="Nickname" aria-label="Nickname" />
+      </div>
+
+      <!-- Global CPU Difficulty & Game Speed Controls -->
+      <div class="setting-chip" title="CPU Bot Difficulty">
+        <span>🤖 CPU:</span>
+        <select id="global-cpu-select" aria-label="CPU Difficulty">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+          <option value="insane">Insane</option>
+        </select>
+      </div>
+
+      <div class="setting-chip" title="Global Game Speed">
+        <span>⚡ Speed:</span>
+        <select id="global-speed-select" aria-label="Game Speed">
+          <option value="0.7">0.7x Slow</option>
+          <option value="1">1.0x Normal</option>
+          <option value="1.3">1.3x Fast</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="btn btn-neon-cyan" id="btn-open-create">+ Create Room</button>
+      <button class="btn btn-neon-pink" id="btn-open-join">🔑 Join Code</button>
+      <button class="icon-btn" id="btn-sound-toggle" title="Toggle Sound">🔊</button>
+    </div>
+  </header>
+
+  <!-- Active Room Banner -->
+  <section id="room-bar" class="room-bar hidden">
+    <div class="room-bar-left">
+      <div class="room-code-box" id="btn-copy-code" title="Click to copy invite link & room code">
+        <span class="room-code-label">ROOM CODE</span>
+        <strong id="room-code-display">----</strong>
+        <span class="copy-hint">📋 Copy Link</span>
+      </div>
+      <div class="room-game-chip">
+        <span>Selected:</span>
+        <strong id="room-game-title">2048 Battle</strong>
+      </div>
+    </div>
+
+    <div class="room-players-strip" id="room-players-strip"></div>
+
+    <div class="room-bar-right">
+      <button class="btn btn-primary-glow" id="btn-room-start">🚀 Start Match!</button>
+      <button class="btn btn-ghost" id="btn-room-leave">Leave</button>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 1: PORTAL CATALOG ==================== -->
+  <main id="portal-view" class="portal-view">
+    <section class="hero-banner">
+      <div class="hero-text">
+        <div class="hero-kicker">⚡ DOPAMINE × ONLINE MULTIPLAYER</div>
+        <h1>Instant Party Battles with Friends!<br /><span>20 High-Octane Neon Arcade Games</span></h1>
+        <p>No sign-up required. Share a 4-character room code to battle friends online in real time, or play Solo & vs adjustable CPU anytime.</p>
+        <div class="hero-cta-row">
+          <button class="btn btn-primary-glow btn-lg" id="btn-hero-quick">⚡ Create Multiplayer Room</button>
+          <button class="btn btn-outline btn-lg" id="btn-hero-random">🎲 Play Random Game</button>
+          <div class="join-inline">
+            <input id="inline-room-code" type="text" maxlength="4" placeholder="CODE" />
+            <button class="btn btn-neon-pink" id="btn-inline-join">Join</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-card">
+          <div class="stat-num">20</div>
+          <div class="stat-label">Arcade Games</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-plays">0</div>
+          <div class="stat-label">Total Plays</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-wins">0</div>
+          <div class="stat-label">Wins</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Category Filter & Search -->
+    <section class="filter-bar">
+      <div class="category-tabs" id="category-tabs"></div>
+      <div class="search-box">
+        <span>🔍</span>
+        <input id="search-input" type="search" placeholder="Search games (e.g. 2048, Minesweeper, Hockey, Draw...)" />
+      </div>
+    </section>
+
+    <!-- 20 Games Grid -->
+    <section class="games-grid" id="games-grid"></section>
+  </main>
+
+  <!-- ==================== VIEW 2: ACTIVE GAME ARENA ==================== -->
+  <main id="arena-view" class="arena-view hidden">
+    <div class="arena-header">
+      <div class="arena-left">
+        <button class="btn btn-ghost" id="btn-back-catalog">← All Games</button>
+        <div class="arena-title-wrap">
+          <span class="arena-icon" id="arena-game-icon">🔢</span>
+          <div>
+            <h2 id="arena-game-title">2048 Battle</h2>
+            <div class="arena-sub" id="arena-game-controls">Controls</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arena-hud">
+        <div class="hud-box">
+          <span class="hud-label">SCORE</span>
+          <strong id="hud-score">0</strong>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">BEST</span>
+          <strong id="hud-best">0</strong>
+        </div>
+        <div class="hud-box hidden" id="hud-timer-box">
+          <span class="hud-label">TIME</span>
+          <strong id="hud-timer">60</strong>
+        </div>
+      </div>
+
+      <div class="arena-right">
+        <div class="setting-chip" title="Change CPU Level">
+          <span>🤖</span>
+          <select id="arena-cpu-select" aria-label="CPU Level">
+            <option value="easy">CPU: Easy</option>
+            <option value="normal" selected>CPU: Normal</option>
+            <option value="hard">CPU: Hard</option>
+            <option value="insane">CPU: Insane</option>
+          </select>
+        </div>
+        <div class="setting-chip" title="Change Game Speed">
+          <span>⚡</span>
+          <select id="arena-speed-select" aria-label="Game Speed">
+            <option value="0.7">0.7x Slow</option>
+            <option value="1">1.0x Normal</option>
+            <option value="1.3">1.3x Fast</option>
+          </select>
+        </div>
+        <span class="mode-pill" id="arena-mode-pill">SOLO</span>
+        <button class="btn btn-outline btn-sm" id="btn-restart-game">🔄 Restart</button>
+        <button class="btn btn-neon-cyan btn-sm" id="btn-invite-from-game">👥 Invite Friend</button>
+      </div>
+    </div>
+
+    <div class="arena-body">
+      <!-- Game Stage -->
+      <div class="game-stage-wrap" id="game-stage-wrap">
+        <div id="attack-alert" class="attack-alert hidden">⚠️ ATTACK INCOMING!</div>
+        <div id="arena-status-bar" class="arena-status-bar">READY!</div>
+        <div id="game-mount" class="game-mount"></div>
+      </div>
+
+      <!-- Live Multiplayer Scoreboard & Emotes Sidebar -->
+      <aside class="versus-panel" id="versus-panel">
+        <div class="versus-header">
+          <span>🏆 Live Scoreboard</span>
+          <span id="versus-room-tag" class="room-mini-tag">SOLO</span>
+        </div>
+        <div id="versus-players-list" class="versus-players-list"></div>
+
+        <div class="emote-box">
+          <div class="emote-label">Send Quick Reaction</div>
+          <div class="emote-grid" id="emote-grid">
+            <button data-emoji="🔥" data-text="On fire!">🔥</button>
+            <button data-emoji="😱" data-text="Whoa!">😱</button>
+            <button data-emoji="🎉" data-text="Let's go!">🎉</button>
+            <button data-emoji="👏" data-text="Nice move!">👏</button>
+            <button data-emoji="😈" data-text="Incoming!">😈</button>
+            <button data-emoji="🤝" data-text="GG!">🤝</button>
+          </div>
+          <div id="emote-feed" class="emote-feed"></div>
+        </div>
+
+        <div class="rules-card">
+          <div class="rules-title">📖 How to Play & Versus Rules</div>
+          <p id="arena-game-desc"></p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== MODAL: JOIN / CREATE ROOM ==================== -->
+  <div id="room-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Online Multiplayer Lobby</h3>
+        <button class="icon-btn" id="btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label">Your Nickname</label>
+        <input id="modal-nickname" class="field-input" type="text" maxlength="14" />
+
+        <div class="modal-split">
+          <div class="modal-pane">
+            <h4>🚀 Host a New Room</h4>
+            <p>Generate a 4-character Room Code and share it (or the invite link) with your friends.</p>
+            <label class="field-label">Select Starting Game</label>
+            <select id="modal-game-select" class="field-input"></select>
+            <button class="btn btn-primary-glow full-w" id="btn-confirm-create">Create Room</button>
+          </div>
+
+          <div class="modal-pane">
+            <h4>🔑 Join Friend's Room</h4>
+            <p>Enter the 4-character Room Code shared by your friend.</p>
+            <input id="modal-join-code" class="field-input code-big-input" type="text" maxlength="4" placeholder="A7K2" />
+            <button class="btn btn-neon-pink full-w" id="btn-confirm-join">Join Room</button>
+
+            <div class="public-rooms-wrap">
+              <div class="public-rooms-head">
+                <span>Open Public Rooms</span>
+                <button class="link-btn" id="btn-refresh-rooms">Refresh</button>
+              </div>
+              <div id="public-rooms-list" class="public-rooms-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MATCH RESULT ==================== -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-card result-card">
+      <div class="result-badge" id="result-badge">MATCH COMPLETE</div>
+      <h3 id="result-title">VICTORY!!</h3>
+      <p id="result-message">Awesome game!</p>
+
+      <div class="result-score-big">
+        <span>FINAL SCORE</span>
+        <strong id="result-my-score">0</strong>
+        <span id="result-new-best" class="new-best-pill hidden">✨ NEW RECORD!</span>
+      </div>
+
+      <div id="result-rankings" class="result-rankings"></div>
+
+      <div class="result-actions">
+        <button class="btn btn-primary-glow btn-lg" id="btn-result-rematch">🔄 Play Again</button>
+        <button class="btn btn-outline btn-lg" id="btn-result-catalog">🕹️ Choose Another Game</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
